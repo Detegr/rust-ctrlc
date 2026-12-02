@@ -12,7 +12,10 @@ use crate::error::Error as CtrlcError;
 #[cfg(not(target_vendor = "apple"))]
 #[allow(static_mut_refs)] // rust-version = "1.69.0"
 mod implementation {
-    static mut SEMAPHORE: nix::libc::sem_t = unsafe { std::mem::zeroed() };
+    static mut SEMAPHORE: nix::libc::sem_t = unsafe {
+        // TODO(MSRV>=1.75): use `std::mem::zeroed()` instead of `transmute`.
+        std::mem::transmute([0u8; std::mem::size_of::<nix::libc::sem_t>()])
+    };
     const SEM_THREAD_SHARED: nix::libc::c_int = 0;
 
     pub unsafe fn sem_init() {
