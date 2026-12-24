@@ -77,8 +77,13 @@ extern "C" fn os_handler(_: nix::libc::c_int) {
 #[inline]
 pub unsafe fn init_os_handler(overwrite: bool) -> Result<(), Error> {
     use nix::sys::signal;
+    use std::sync::Once;
 
-    implementation::sem_init();
+    // Initializing an already initialized semaphore is undefined behavior, and
+    // this function can be called again after a previous call failed (e.g. with
+    // `EEXIST`), so make sure the semaphore is only ever initialized once.
+    static SEM_INIT: Once = Once::new();
+    SEM_INIT.call_once(|| implementation::sem_init());
 
     let handler = signal::SigHandler::Handler(os_handler);
     #[cfg(not(target_os = "nto"))]
