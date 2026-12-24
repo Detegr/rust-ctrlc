@@ -22,9 +22,35 @@ fn expect_multiple_handlers() {
     }
 }
 
+fn set_handler_after_failed_init() {
+    // The previous `try_set_handler()` call failed, so overwriting the existing
+    // handler must still work (and must not initialize the semaphore twice).
+    #[cfg(not(windows))]
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        ctrlc::set_handler(move || {
+            let _ = tx.send(());
+        })
+        .unwrap();
+
+        unsafe {
+            platform::raise_ctrl_c();
+        }
+
+        rx.recv_timeout(std::time::Duration::from_secs(10))
+            .expect("Ctrl-C handler was not called");
+
+        match ctrlc::try_set_handler(|| {}) {
+            Err(ctrlc::Error::MultipleHandlers) => {}
+            _ => panic!("Expected Error::MultipleHandlers"),
+        }
+    }
+}
+
 fn tests() {
     run_tests!(run_signal_hook);
     run_tests!(expect_multiple_handlers);
+    run_tests!(set_handler_after_failed_init);
 }
 
 fn main() {
