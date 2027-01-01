@@ -9,12 +9,13 @@
 
 use std::io;
 use std::ptr;
-use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, WAIT_FAILED, WAIT_OBJECT_0};
 use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
 use windows_sys::Win32::System::Threading::{
     CreateSemaphoreA, ReleaseSemaphore, WaitForSingleObject, INFINITE,
 };
+
+type BOOL = i32;
 
 /// Platform specific error type
 pub type Error = io::Error;
