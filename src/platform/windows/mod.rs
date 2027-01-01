@@ -11,9 +11,11 @@ use std::io;
 use std::ptr;
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, WAIT_FAILED, WAIT_OBJECT_0};
-use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
+use windows_sys::Win32::System::Console::{
+    SetConsoleCtrlHandler, CTRL_CLOSE_EVENT, CTRL_LOGOFF_EVENT, CTRL_SHUTDOWN_EVENT,
+};
 use windows_sys::Win32::System::Threading::{
-    CreateSemaphoreA, ReleaseSemaphore, WaitForSingleObject, INFINITE,
+    CreateSemaphoreA, ReleaseSemaphore, Sleep, WaitForSingleObject, INFINITE,
 };
 
 /// Platform specific error type
@@ -27,9 +29,21 @@ static mut SEMAPHORE: HANDLE = 0 as HANDLE;
 const TRUE: BOOL = 1;
 const FALSE: BOOL = 0;
 
-unsafe extern "system" fn os_handler(_: u32) -> BOOL {
+unsafe extern "system" fn os_handler(event: u32) -> BOOL {
     // Assuming this always succeeds. Can't really handle errors in any meaningful way.
     ReleaseSemaphore(SEMAPHORE, 1, ptr::null_mut());
+
+    // For these events Windows terminates the process as soon as we return. Never return, so that
+    // the user handler can run until the process exits or the system timeout expires.
+    if matches!(
+        event,
+        CTRL_CLOSE_EVENT | CTRL_LOGOFF_EVENT | CTRL_SHUTDOWN_EVENT
+    ) {
+        loop {
+            Sleep(INFINITE);
+        }
+    }
+
     TRUE
 }
 
@@ -77,5 +91,27 @@ pub unsafe fn block_ctrl_c() -> Result<(), Error> {
                 ret
             ),
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::thread;
+    use std::time::Duration;
+
+    #[test]
+    fn close_event_keeps_process_alive() {
+        unsafe { init_os_handler(true).unwrap() };
+
+        // Windows calls the handler on a new thread as well.
+        let handler = thread::spawn(|| unsafe { os_handler(CTRL_CLOSE_EVENT) });
+
+        // The user handler gets to run...
+        unsafe { block_ctrl_c().unwrap() };
+
+        // ...and is not cut short by os_handler returning.
+        thread::sleep(Duration::from_millis(100));
+        assert!(!handler.is_finished());
     }
 }
