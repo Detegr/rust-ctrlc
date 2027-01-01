@@ -50,6 +50,40 @@ jobs:
             --rust-version \
             $(printf '%s\n' "$TARGETS" | xargs -n1 printf -- '--target %s ')
 
+  minimal-versions:
+    name: Minimal versions
+    runs-on: ubuntu-latest
+    env:
+      TARGETS: |
+        aarch64-unknown-linux-gnu
+        i686-pc-windows-gnu
+        i686-pc-windows-msvc
+        i686-unknown-linux-gnu
+        x86_64-apple-darwin
+        x86_64-pc-windows-gnu
+        x86_64-pc-windows-msvc
+        x86_64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install targets
+        run: printf '%s\n' "$TARGETS" | xargs rustup target add
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: |
+            cargo-hack
+            cargo-minimal-versions
+          fallback: none
+      - name: Check
+        run: |
+          cargo minimal-versions check \
+            --workspace \
+            --feature-powerset \
+            --ignore-private \
+            $(printf '%s\n' "$TARGETS" | xargs -n1 printf -- '--target %s ')
+
   test:
     strategy:
       fail-fast: false
