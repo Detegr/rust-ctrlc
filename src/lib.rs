@@ -77,6 +77,9 @@ static INIT_LOCK: Mutex<()> = Mutex::new(());
 /// handler routines are allowed, but they are called on a last-registered, first-called basis
 /// until the signal is handled.
 ///
+/// On Windows, the handler is also executed when the console window is closed. The process should
+/// then exit on its own, as Windows terminates it after a timeout (5 seconds by default).
+///
 /// ctrlc::try_set_handler will error (on Unix) if another signal handler exists for the same
 /// signal(s) that ctrlc is trying to attach the handler to.
 ///
