@@ -17,7 +17,7 @@ rust-version = "1.71"
 nix = { version = ">=0.30.0, <0.33.0", default-features = false, features = ["signal"]}
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
-dispatch2 = "0.3"
+dispatch2 = { version = "0.3", default-features = false, features = ["std"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = ">=0.60, <0.102", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_Security", "Win32_System_Console"] }
